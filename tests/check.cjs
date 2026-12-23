@@ -1,0 +1,21 @@
+// Run with node tests/check.cjs (no dependencies).
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const root=path.join(__dirname,'..');
+const source=fs.readFileSync(path.join(root,'docs/app.js'),'utf8').split("document.addEventListener('change'")[0];
+const context=vm.createContext({document:{querySelector:()=>({})},window:{FC_CONFIG:{}},location:{search:'',href:'https://example.com/app/'},sessionStorage:{getItem:()=>null},URLSearchParams,URL,TextEncoder,Intl,Date,console});
+vm.runInContext(source,context);
+const run=s=>vm.runInContext(s,context);
+assert.equal(run("swissISO('2027-01-12T09:00')"),'2027-01-12T08:00:00.000Z');
+assert.equal(run("swissISO('2027-07-12T09:00')"),'2027-07-12T07:00:00.000Z');
+assert.throws(()=>run("swissISO('2027-03-28T02:30')"));
+assert.equal(run("overlap({starts_at:'2027-01-01T10:00Z',ends_at:'2027-01-01T11:00Z'},{starts_at:'2027-01-01T11:00Z',ends_at:'2027-01-01T12:00Z'})"),false);
+assert.equal(run("overlap({starts_at:'2027-01-01T10:00Z',ends_at:'2027-01-01T12:00Z'},{starts_at:'2027-01-01T11:00Z',ends_at:'2027-01-01T13:00Z'})"),true);
+assert.equal(run("esc('<script>')"),'&lt;script&gt;');
+assert.equal(run("csvCell('=1+1')"),'"\'=1+1"');
+const ics=run(`calendar({title:'FC Naters',location:'Naters',description:'Info',shifts:[{id:'one',title:'Kantine',starts_at:'2027-01-01T09:00Z',ends_at:'2027-01-01T10:00Z'},{id:'two',title:'Abbau',starts_at:'2027-01-01T11:00Z',ends_at:'2027-01-01T12:00Z'}]})`);
+assert.equal((ics.match(/BEGIN:VEVENT/g)||[]).length,2);
+assert.equal((ics.match(/TRIGGER:-PT24H/g)||[]).length,2);
+assert.ok(ics.includes('DTSTART:20270101T090000Z'));
+assert.ok(ics.includes('LOCATION:Naters'));
+assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
+console.log('PASS: Zeitzone, Sommerzeit, Überschneidungen, HTML-Escaping, CSV-Schutz, ICS mit 24h-Erinnerung.');
